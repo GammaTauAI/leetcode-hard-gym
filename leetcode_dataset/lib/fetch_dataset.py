@@ -30,6 +30,29 @@ h.ignore_emphasis = True
 
 dotenv.load_dotenv()
 
+
+def html_to_markdown(content) -> str:
+    """
+    Converts a problem statement's HTML to the markdown stored in the dataset.
+
+    html2text has no handling for <sup>/<sub>, so 10<sup>5</sup> would be
+    converted to 105 and the constraint would read as a different number.
+    They are rewritten to ^ and _ before the conversion.
+    """
+    soup = content if isinstance(content, BeautifulSoup) else BeautifulSoup(
+        str(content), features='html.parser')
+
+    for sup in soup.find_all('sup'):
+        sup.replace_with('^{}'.format(sup.get_text()))
+    for sub in soup.find_all('sub'):
+        sub.replace_with('_{}'.format(sub.get_text()))
+
+    text_content = h.handle(str(soup))
+    text_content = "\n".join(line.lstrip() for line in text_content.split("\n"))
+    text_content = re.sub('\n\n+', '\n\n', text_content)
+    return text_content.strip().strip('\n')
+
+
 def get_info(question_slug: str, api_instance):
     """
     Retrieves the metadata of the question with the given slug
@@ -116,10 +139,7 @@ def fetch_dataset(api_instance):
         info = get_info(question_slug, api_instance)
         snippets = info['code_snippets']
         content = BeautifulSoup(info['content'], features='html.parser')
-        text_content = h.handle(str(content))
-        text_content = "\n".join(line.lstrip() for line in text_content.split("\n"))
-        text_content = re.sub('\n\n+', '\n\n', text_content)
-        text_content = text_content.strip().strip('\n')
+        text_content = html_to_markdown(content)
 
         df.at[ind, "question_slug"] = question.stat.question__title_slug
         df.at[ind, "question_title"] = question.stat.question__title
